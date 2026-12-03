@@ -447,6 +447,23 @@ static std::vector<std::vector<uint8_t>> make_masks(size_t n) {
     return masks;
 }
 
+// The IDs with mask[id] != 0, as an argument of set_restriction_ids. They are listed in descending
+// order and then again in ascending order, so that the order and the duplicates are both exercised.
+static std::vector<uint32_t> mask_to_ids(const std::vector<uint8_t> &mask) {
+    std::vector<uint32_t> ids;
+    for (size_t id = mask.size(); id-- > 0;) {
+        if (mask[id] != 0) {
+            ids.push_back(static_cast<uint32_t>(id));
+        }
+    }
+    for (size_t id = 0; id < mask.size(); ++id) {
+        if (mask[id] != 0) {
+            ids.push_back(static_cast<uint32_t>(id));
+        }
+    }
+    return ids;
+}
+
 template <typename Alphabet, typename CostType>
 static bool run_with_cost(const TestCase &tc, CostType cost) {
     dt_patricia::PatriciaTree<Alphabet> tree(tc.targets);
@@ -530,6 +547,50 @@ static bool run_with_cost(const TestCase &tc, CostType cost) {
         std::cout << "    set_restriction did not reject a mask of the wrong size\n";
         all_passed = false;
     }
+
+    // set_restriction_ids must give the same results as set_restriction with the equivalent mask.
+    // Set back to back, so that set_restriction_ids replaces its own previous restriction.
+    const std::vector<std::vector<uint8_t>> masks = make_masks(tc.targets.size());
+    for (const auto &mask : masks) {
+        dtp_aligner.set_restriction_ids(mask_to_ids(mask));
+        run_all(&mask);
+    }
+
+    // Mix the two setters: set_restriction -> set_restriction_ids -> set_restriction_ids. After
+    // set_restriction, set_restriction_ids has to clear every ID the mask allowed, not only the
+    // ones it set itself; the different masks make a leftover ID visible.
+    for (size_t i = 0; i < masks.size(); ++i) {
+        const auto &first = masks[i];
+        const auto &second = masks[(i + 1) % masks.size()];
+        const auto &third = masks[(i + 2) % masks.size()];
+        dtp_aligner.set_restriction(first);
+        run_all(&first);
+        dtp_aligner.set_restriction_ids(mask_to_ids(second));
+        run_all(&second);
+        dtp_aligner.set_restriction_ids(mask_to_ids(third));
+        run_all(&third);
+        dtp_aligner.clear_restriction();
+        run_all(nullptr);
+    }
+
+    // An out-of-range ID is rejected and leaves the current restriction unchanged.
+    const auto &kept = masks.back();
+    dtp_aligner.set_restriction_ids(mask_to_ids(kept));
+    std::vector<uint32_t> bad_ids = mask_to_ids(kept);
+    bad_ids.push_back(static_cast<uint32_t>(tc.targets.size()));
+    threw = false;
+    try {
+        dtp_aligner.set_restriction_ids(bad_ids);
+    } catch (const std::invalid_argument &) {
+        threw = true;
+    }
+    if (!threw || !dtp_aligner.restricted()) {
+        std::cout << "    set_restriction_ids did not reject an out-of-range id, or dropped the "
+                     "current restriction\n";
+        all_passed = false;
+    }
+    run_all(&kept);
+    dtp_aligner.clear_restriction();
     return all_passed;
 }
 

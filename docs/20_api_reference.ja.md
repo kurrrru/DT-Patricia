@@ -250,13 +250,15 @@ std::vector<AlignmentResult> search_kernel(const std::string &query,
 
 ```cpp
 void set_restriction(const std::vector<uint8_t> &mask);
+void set_restriction_ids(const std::vector<uint32_t> &ids);
 void clear_restriction() noexcept;
 [[nodiscard]] bool restricted() const noexcept;
 ```
 
 探索の対象を、辞書の文字列の一部に限る。
 
-- **`set_restriction(mask)`** — 以降のクエリの対象を、`mask[id] != 0` である文字列 ID に限る。`mask` の長さは `string_count()` と等しくなければならず、違えば `std::invalid_argument` を送出する。費用は文字列数に比例し、初回だけ木のノード数に比例する確保が加わる。設定は次に `set_restriction` か `clear_restriction` を呼ぶまで有効であり、同じ制限で何回クエリを投げても設定の費用は一度しかかからない。すでに制限があれば置き換える。
+- **`set_restriction(mask)`** — 以降のクエリの対象を、`mask[id] != 0` である文字列 ID に限る。`mask` の長さは `string_count()` と等しくなければならず、違えば `std::invalid_argument` を送出する。費用は文字列数に比例し、初回だけ木のノード数に比例する確保が加わる。設定は次に `set_restriction`、`set_restriction_ids`、`clear_restriction` のいずれかを呼ぶまで有効であり、同じ制限で何回クエリを投げても設定の費用は一度しかかからない。すでに制限があれば置き換える。
+- **`set_restriction_ids(ids)`** — 以降のクエリの対象を、`ids` に挙げた文字列 ID に限る。`ids` の順序は問わず、重複してもよい。`string_count()` 以上の ID があれば `std::invalid_argument` を送出し、現在の制限は変えない。結果は、挙げた ID でちょうど 0 以外になる `mask` を `set_restriction` に渡した場合と同じである。費用は文字列数によらず、`ids` の長さ、直前の `set_restriction_ids` で挙げた ID の重複を除いた数、この制限と直前の制限で許可した文字列それぞれについて根からその文字列までの経路上にある木のノードの数、の和に比例する。ただし、初回の呼び出し（確保を行う）と、直前の制限を `set_restriction` で設定した場合には、文字列数に比例する費用が加わる。初回には `set_restriction` と同じく木のノード数に比例する確保も加わる。制限が有効な期間と置き換えの扱いは `set_restriction` と同じである。
 - **`clear_restriction()`** — 制限を解除し、全 ID を対象に戻す。費用は定数である。
 - **`restricted()`** — 制限が設定されていれば `true`。
 
@@ -363,4 +365,4 @@ void canonicalize_inplace(char *data, std::size_t n) noexcept;
 
 ## 例外
 
-ライブラリが例外を投げるのは、正でないコストに対して `std::invalid_argument` を送出するコストポリシーのコンストラクタと、長さの合わない `mask` に対して `std::invalid_argument` を送出する `DTPatricia::set_restriction` だけである。標準ライブラリからの確保失敗は通常どおり伝播する。クエリ関数自体は例外を投げない。
+ライブラリが例外を投げるのは、正でないコストに対して `std::invalid_argument` を送出するコストポリシーのコンストラクタと、長さの合わない `mask` に対して `std::invalid_argument` を送出する `DTPatricia::set_restriction` と、`string_count()` 以上の ID に対して `std::invalid_argument` を送出する `DTPatricia::set_restriction_ids` だけである。標準ライブラリからの確保失敗は通常どおり伝播する。クエリ関数自体は例外を投げない。

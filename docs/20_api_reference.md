@@ -250,13 +250,15 @@ Sections 6 and 7 of [`examples/basic_example.cpp`](../examples/basic_example.cpp
 
 ```cpp
 void set_restriction(const std::vector<uint8_t> &mask);
+void set_restriction_ids(const std::vector<uint32_t> &ids);
 void clear_restriction() noexcept;
 [[nodiscard]] bool restricted() const noexcept;
 ```
 
 Limits the search to a subset of the dictionary strings.
 
-- **`set_restriction(mask)`** — Restricts subsequent queries to the string ids with `mask[id] != 0`. `mask` must have exactly `string_count()` elements; otherwise `std::invalid_argument` is thrown. The cost is proportional to the number of strings, plus, on the first call only, an allocation proportional to the number of nodes in the tree. The restriction stays in effect until the next call to `set_restriction` or `clear_restriction`, so its cost is paid once however many queries run under it. An existing restriction is replaced.
+- **`set_restriction(mask)`** — Restricts subsequent queries to the string ids with `mask[id] != 0`. `mask` must have exactly `string_count()` elements; otherwise `std::invalid_argument` is thrown. The cost is proportional to the number of strings, plus, on the first call only, an allocation proportional to the number of nodes in the tree. The restriction stays in effect until the next call to `set_restriction`, `set_restriction_ids` or `clear_restriction`, so its cost is paid once however many queries run under it. An existing restriction is replaced.
+- **`set_restriction_ids(ids)`** — Restricts subsequent queries to the string ids listed in `ids`, which may be in any order and may contain duplicates. If some id is not less than `string_count()`, `std::invalid_argument` is thrown and the current restriction is left unchanged. The result is the same as `set_restriction` with the mask that is nonzero exactly at the listed ids, but the cost does not grow with the number of strings: it is proportional to the length of `ids`, the number of distinct ids in the previous call to `set_restriction_ids`, and the numbers of tree nodes on the paths from the root to the allowed strings of this restriction and of the previous one. Two cases add a cost proportional to the number of strings: the first call, which allocates, and a call whose previous restriction was set by `set_restriction`. The first call also allocates in proportion to the number of nodes in the tree, as `set_restriction` does. The restriction stays in effect and replaces an existing one in the same way as with `set_restriction`.
 - **`clear_restriction()`** — Removes the restriction, so that every id is searched again. Runs in constant time.
 - **`restricted()`** — `true` if a restriction is in effect.
 
@@ -363,4 +365,4 @@ There is no internal parallelism: one query runs on one thread.
 
 ## Exceptions
 
-The library throws only from the cost policy constructors, which raise `std::invalid_argument` on non-positive costs, and from `DTPatricia::set_restriction`, which raises `std::invalid_argument` when `mask` has the wrong size. Allocation failures from the standard library propagate normally. The query functions themselves do not throw.
+The library throws only from the cost policy constructors, which raise `std::invalid_argument` on non-positive costs, and from `DTPatricia::set_restriction`, which raises `std::invalid_argument` when `mask` has the wrong size, and from `DTPatricia::set_restriction_ids`, which raises `std::invalid_argument` when an id is not less than `string_count()`. Allocation failures from the standard library propagate normally. The query functions themselves do not throw.

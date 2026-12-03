@@ -68,13 +68,27 @@ class DTPatricia {
     // 3. 制限付き探索の設定
     // =========================================================
 
+    // 以下の費用の記号: N は文字列数 string_count()。U はこれから設定する制限で c が正になる
+    // ノードの数。U0 は直前に設定した制限で c が正になったノードの数（clear_restriction で
+    // 解除していても数える。一度も設定していなければ 0）。
+
     // 以降の探索の対象を、mask[id] != 0 である文字列 ID に限る。
-    // mask の長さは string_count() と等しくなければならない（違えば std::invalid_argument）。
-    // 費用は O(N)。初回だけノード数に比例する確保が加わる。
+    // mask の長さは string_count() と等しくなければならない（違えば std::invalid_argument を
+    // 投げ、状態は変えない）。
+    // 費用は O(N + U + U0)。初回だけノード数に比例する確保が加わる。
     void set_restriction(const std::vector<uint8_t> &mask);
 
+    // 以降の探索の対象を、ids に挙げた文字列 ID に限る（順序は問わず、重複してもよい）。
+    // string_count() 以上の ID があれば std::invalid_argument を投げ、状態は変えない。
+    // C を ids の長さ、C0 を直前の set_restriction_ids で ids から重複を除いた ID の数とする。
+    // 費用は、直前に設定した制限が set_restriction によるものなら O(N + C + U + U0)、
+    // そうでなければ（set_restriction_ids によるもの、または一度も設定していない）
+    // O(C + C0 + U + U0)。初回だけ文字列数とノード数に比例する確保が加わる。
+    void set_restriction_ids(const std::vector<uint32_t> &ids);
+
     // 制限を解除し、全 ID を探索対象に戻す。費用は O(1)。
-    // 制限で書き換えた箇所は残すが、制限がなければ読まれない。次の set_restriction で消す。
+    // 制限で書き換えた箇所は残すが、制限がなければ読まれない。次の set_restriction か
+    // set_restriction_ids で消す。
     void clear_restriction() noexcept;
 
     [[nodiscard]] bool restricted() const noexcept { return _restricted; }
@@ -139,7 +153,15 @@ class DTPatricia {
     // ID ごとに、直近の制限で許可されていれば 0 以外。_restricted が false のときは読まれない。
     // c だけでは、許可した ID の祖先にあたるノードで終わる、許可していない ID を除けないので、
     // 報告時にこれで絞る。
+    // set_restriction は mask をそのまま写すので 0 と 1 以外の値も入る。set_restriction_ids は
+    // 0 か 1 だけを書き、_allowed_sparse が true の間は _allowed_ids に載った ID 以外は 0 である。
     std::vector<uint8_t> _allowed;
+
+    // set_restriction_ids で _allowed を 1 にした ID。次の set_restriction_ids で 0 に戻す。
+    std::vector<uint32_t> _allowed_ids;
+    // _allowed が「_allowed_ids 以外は 0」を満たしているか。set_restriction が false にし、
+    // set_restriction_ids が _allowed 全体を 0 に戻して true にする。
+    bool _allowed_sparse = true;
 
     // 探索中に書き換えた c の（ノード, 書き換え前の値）。探索後に逆順に書き戻す。
     std::vector<std::pair<uint32_t, uint32_t>> _count_undo;
