@@ -25,37 +25,32 @@ void DTPatricia<Alphabet, CostType>::set_restriction(const std::vector<uint8_t> 
         _restricted_counts.assign(_active_counts.size(), 0);
     }
 
-    try {
-        _allowed = mask;
-        const uint32_t root = _patricia_tree.root_id();
-        uint32_t allowed = 0;
-        for (uint32_t id = 0; id < string_count; ++id) {
-            if (mask[id] == 0) {
-                continue;
-            }
-            ++allowed;
-            // 0 から 1 になったノードだけ親へ進む。各ノードが 0 から 1 になるのは一度だけ。
-            uint32_t v = _patricia_tree.get_string_node(id);
-            while (true) {
-                if (_restricted_counts[v] != 0) {
-                    ++_restricted_counts[v];
-                    break;
-                }
-                // 先に積んでおけば、ここで例外が出ても discard_restriction() で戻せる
-                _restricted_nodes.push_back(v);
-                _restricted_counts[v] = 1;
-                if (v == root) {
-                    break;
-                }
-                v = _patricia_tree.get_parent(v);
-            }
+    _allowed = mask;
+    const uint32_t root = _patricia_tree.root_id();
+    uint32_t allowed = 0;
+    for (uint32_t id = 0; id < string_count; ++id) {
+        if (mask[id] == 0) {
+            continue;
         }
-        _restricted = true;
-        _target_count = allowed;
-    } catch (...) {
-        discard_restriction();
-        throw;
+        ++allowed;
+        // 0 から 1 になったノードだけ親へ進む。各ノードが 0 から 1 になるのは一度だけ。
+        uint32_t v = _patricia_tree.get_string_node(id);
+        while (true) {
+            if (_restricted_counts[v] != 0) {
+                ++_restricted_counts[v];
+                break;
+            }
+            // 先に積んでおけば、ここで例外が出ても discard_restriction() で戻せる
+            _restricted_nodes.push_back(v);
+            _restricted_counts[v] = 1;
+            if (v == root) {
+                break;
+            }
+            v = _patricia_tree.get_parent(v);
+        }
     }
+    _restricted = true;
+    _target_count = allowed;
 #ifndef NDEBUG
     // 前の制限の値が残っても結果は変わらず枝刈りが弱くなるだけなので、結果の比較では見つからない。
     // ここで定義どおりの値と突き合わせる。
