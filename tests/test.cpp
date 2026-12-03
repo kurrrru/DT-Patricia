@@ -557,8 +557,8 @@ static bool run_with_cost(const TestCase &tc, CostType cost) {
     }
 
     // Mix the two setters: set_restriction -> set_restriction_ids -> set_restriction_ids. After
-    // set_restriction, set_restriction_ids has to clear every ID the mask allowed, not only the ones
-    // it set itself; the different masks make a leftover ID visible.
+    // set_restriction, set_restriction_ids has to clear every ID the mask allowed, not only the
+    // ones it set itself; the different masks make a leftover ID visible.
     for (size_t i = 0; i < masks.size(); ++i) {
         const auto &first = masks[i];
         const auto &second = masks[(i + 1) % masks.size()];
