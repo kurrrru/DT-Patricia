@@ -306,7 +306,39 @@ void msd_radix_sort_recursive(std::vector<uint32_t> &indices,
             return;
         }
 
-        // --- 1. カウント（この時点で count[c+1] = コード c の個数） ---
+        // --- 1. 単一バケット（共通接頭辞スキップ） ---
+        // 全員が先頭要素と同じコードかを O(k) で確かめる（最初の不一致で抜ける）。
+        // 一致する段では O(σ) の処理（count の初期化・累積和・バケット走査）を通らないので、
+        // σ がかかるのは分岐する段（≦ N - 1 個）だけになり、全体で O(M + σN) に収まる。
+        //   終端のみ  → 全要素が等しい（ここで終わる）ので完了。
+        //   非終端のみ → 全員が同じ文字で続く=共通接頭辞。depth を進めて反復（再帰しない）。
+        {
+            const std::string &first = input_data[indices[start]];
+            const uint8_t first_code =
+                (depth >= first.size())
+                    ? Tree::CODE_TERM
+                    : Tree::CHAR_TO_CODE[static_cast<unsigned char>(first[depth])];
+            bool all_same = true;
+            for (size_t i = start + 1; i < end; ++i) {
+                const std::string &s = input_data[indices[i]];
+                const uint8_t code = (depth >= s.size())
+                                         ? Tree::CODE_TERM
+                                         : Tree::CHAR_TO_CODE[static_cast<unsigned char>(s[depth])];
+                if (code != first_code) {
+                    all_same = false;
+                    break;
+                }
+            }
+            if (all_same) {
+                if (first_code == Tree::CODE_TERM) {
+                    return;
+                }
+                ++depth;
+                continue;
+            }
+        }
+
+        // --- 2. カウント（この時点で count[c+1] = コード c の個数） ---
         std::array<size_t, BUCKET_SIZE + 1> count = {};
         for (size_t i = start; i < end; ++i) {
             const std::string &s = input_data[indices[i]];
@@ -314,28 +346,6 @@ void msd_radix_sort_recursive(std::vector<uint32_t> &indices,
                                ? Tree::CODE_TERM
                                : Tree::CHAR_TO_CODE[static_cast<unsigned char>(s[depth])];
             count[code + 1]++;
-        }
-
-        // --- 2. 単一バケット（共通接頭辞スキップ） ---
-        // 非空バケットが1つだけなら分配もコピーも不要。
-        //   終端のみ  → 全要素が等しい（ここで終わる）ので完了。
-        //   非終端のみ → 全員が同じ文字で続く=共通接頭辞。depth を進めて反復（再帰しない）。
-        {
-            size_t nonempty = 0;
-            size_t sole_code = 0;
-            for (size_t c = 0; c < BUCKET_SIZE; ++c) {
-                if (count[c + 1] > 0) {
-                    ++nonempty;
-                    sole_code = c;
-                }
-            }
-            if (nonempty == 1) {
-                if (sole_code == Tree::CODE_TERM) {
-                    return;
-                }
-                ++depth;
-                continue;
-            }
         }
 
         // --- 3. 累積和（各バケットの開始位置） ---
