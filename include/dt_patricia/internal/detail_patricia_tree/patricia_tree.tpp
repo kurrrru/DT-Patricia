@@ -315,8 +315,9 @@ void msd_radix_sort_recursive(std::vector<uint32_t> &indices,
         {
             const std::string &first = input_data[indices[start]];
             const uint8_t first_code =
-                (depth >= first.size()) ? Tree::CODE_TERM
-                                        : Tree::CHAR_TO_CODE[static_cast<unsigned char>(first[depth])];
+                (depth >= first.size())
+                    ? Tree::CODE_TERM
+                    : Tree::CHAR_TO_CODE[static_cast<unsigned char>(first[depth])];
             bool all_same = true;
             for (size_t i = start + 1; i < end; ++i) {
                 const std::string &s = input_data[indices[i]];
